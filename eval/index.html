@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Memory A/B eval</title>
+    <style>
+      :root {
+        --bg: #eef0f3;
+        --panel: #fff;
+        --ink: #191b1f;
+        --muted: #646b75;
+        --line: #c4ccd7;
+        --pass: #0f766e;
+        --fail: #b42318;
+        color-scheme: light;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 24px; background: var(--bg); color: var(--ink); font: 13px/1.5 -apple-system, system-ui, sans-serif; }
+      h1 { margin: 0 0 4px; font-size: 18px; }
+      h2 { margin: 0 0 8px; font-size: 14px; }
+      p.sub { margin: 0 0 16px; color: var(--muted); }
+      .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+      .setup { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+      label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
+      textarea, select, input { font: inherit; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; background: #fff; }
+      textarea { min-height: 84px; resize: vertical; }
+      .row { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; margin-top: 10px; }
+      button { font: inherit; padding: 7px 14px; border-radius: 6px; border: 1px solid var(--ink); background: var(--ink); color: #fff; cursor: pointer; }
+      button:disabled { opacity: 0.5; cursor: default; }
+      ol.memories { margin: 0; padding-left: 18px; }
+      ol.memories li { margin-bottom: 4px; }
+      .summary { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+      .score { font-size: 28px; font-weight: 600; }
+      .arms { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+      .trial { border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-top: 10px; }
+      .trial-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+      .badge { padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; border: 1px solid currentColor; }
+      .badge.pass { color: var(--pass); }
+      .badge.fail { color: var(--fail); }
+      .badge.running, .badge.queued { color: var(--muted); }
+      .title { font-family: ui-monospace, monospace; font-size: 12px; margin: 6px 0; }
+      .meta { color: var(--muted); font-size: 11px; }
+      details { margin-top: 6px; }
+      summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+      .events { max-height: 320px; overflow: auto; margin-top: 6px; font-family: ui-monospace, monospace; font-size: 11px; }
+      .event { padding: 3px 0; border-top: 1px solid #eef0f3; white-space: pre-wrap; overflow-wrap: anywhere; }
+      .event.tool { color: #4b5563; }
+      .event.error { color: var(--fail); }
+      .muted { color: var(--muted); }
+    </style>
+  </head>
+  <body>
+    <h1>Memory A/B eval</h1>
+    <p class="sub">Same task, throwaway clones. <b>A</b> gets no repo memory; <b>B</b> gets the notes a new Turbopump session would. <code>gh</code> is stubbed and pushes go to a local bare repo. Pass = the PR was opened with a full-capital title.</p>
+
+    <div class="setup">
+      <div class="panel">
+        <label>task (same prompt for both arms)<textarea id="task"></textarea></label>
+        <label style="margin-top: 10px">base instructions (both arms)<textarea id="base"></textarea></label>
+        <div class="row">
+          <label>model
+            <select id="model">
+              <option value="claude-sonnet-5-5">claude-sonnet-5-5</option>
+              <option value="claude-opus-5-5">claude-opus-5-5</option>
+              <option value="claude-haiku-4-5-20251001">claude-haiku-4-5</option>
+            </select>
+          </label>
+          <label>effort
+            <select id="effort">
+              <option>low</option>
+              <option selected>medium</option>
+              <option>high</option>
+            </select>
+          </label>
+          <label>trials per arm<input id="trials" type="number" min="1" max="5" value="2" style="width: 70px" /></label>
+          <button id="start" type="button">Run A/B</button>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Memory given to arm B</h2>
+        <div class="meta" id="repo"></div>
+        <ol class="memories" id="memories"></ol>
+      </div>
+    </div>
+
+    <div class="summary" id="summary" hidden>
+      <div class="panel"><div class="muted">A · no memory</div><div class="score" id="scoreA"></div></div>
+      <div class="panel"><div class="muted">B · with memory</div><div class="score" id="scoreB"></div></div>
+    </div>
+
+    <div class="arms" id="arms" hidden>
+      <div class="panel"><h2>A · no memory</h2><div id="armA"></div></div>
+      <div class="panel"><h2>B · with memory</h2><div id="armB"></div></div>
+    </div>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+      let pollTimer = 0;
+
+      function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+      }
+
+      async function loadConfig() {
+        const config = await (await fetch("/api/config")).json();
+        $("task").value = config.defaultTask;
+        $("base").value = config.defaultBaseInstructions;
+        $("repo").textContent = config.repoUrl;
+        $("memories").replaceChildren(...config.memories.map((memory) => el("li", "", memory.note)));
+        if (!config.memories.length) $("memories").replaceChildren(el("li", "muted", "no notes"));
+      }
+
+      function trialCard(trial) {
+        const card = el("div", "trial");
+        const head = el("div", "trial-head");
+        head.append(el("b", "", `${trial.arm}${trial.index + 1}`));
+        const state = trial.status === "done" || trial.status === "error" ? (trial.pass ? "pass" : "fail") : trial.status;
+        head.append(el("span", `badge ${state}`, state));
+        card.append(head);
+        const title = trial.prTitle === null ? (trial.status === "running" || trial.status === "queued" ? "…" : "no PR opened") : `PR: ${trial.prTitle || "(no --title)"}`;
+        card.append(el("div", "title", title));
+        if (trial.turns) card.append(el("div", "meta", `${trial.turns} turns · ${(trial.durationMs / 1000).toFixed(0)}s · $${trial.costUsd.toFixed(3)}`));
+        if (trial.savedNotes.length) card.append(el("div", "meta", `tried to save ${trial.savedNotes.length} memory note(s): ${trial.savedNotes.join(" | ")}`));
+        const details = el("details");
+        details.append(el("summary", "", `transcript (${trial.events.length})`));
+        const events = el("div", "events");
+        for (const event of trial.events) events.append(el("div", `event ${event.kind}`, event.text));
+        details.append(events);
+        card.append(details);
+        return card;
+      }
+
+      function score(trials) {
+        const finished = trials.filter((trial) => trial.status === "done" || trial.status === "error");
+        const passed = finished.filter((trial) => trial.pass).length;
+        return `${passed}/${trials.length}` + (finished.length < trials.length ? " …" : "");
+      }
+
+      function renderRun(run) {
+        $("summary").hidden = false;
+        $("arms").hidden = false;
+        for (const arm of ["A", "B"]) {
+          const trials = run.trials.filter((trial) => trial.arm === arm);
+          $(`score${arm}`).textContent = score(trials);
+          const container = $(`arm${arm}`);
+          const open = new Set([...container.querySelectorAll("details[open]")].map((node) => node.closest(".trial")?.dataset.key));
+          container.replaceChildren(...trials.map((trial) => {
+            const card = trialCard(trial);
+            card.dataset.key = `${trial.arm}${trial.index}`;
+            if (open.has(card.dataset.key)) card.querySelector("details").open = true;
+            return card;
+          }));
+        }
+        return run.trials.every((trial) => trial.status === "done" || trial.status === "error");
+      }
+
+      async function poll(id) {
+        const run = await (await fetch(`/api/runs/${id}`)).json();
+        const finished = renderRun(run);
+        if (finished) $("start").disabled = false;
+        else pollTimer = setTimeout(() => poll(id), 1500);
+      }
+
+      $("start").addEventListener("click", async () => {
+        clearTimeout(pollTimer);
+        $("start").disabled = true;
+        const response = await fetch("/api/runs", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            task: $("task").value,
+            baseInstructions: $("base").value,
+            model: $("model").value,
+            effort: $("effort").value,
+            trials: Number($("trials").value),
+          }),
+        });
+        const run = await response.json();
+        if (!response.ok) {
+          alert(run.error);
+          $("start").disabled = false;
+          return;
+        }
+        history.replaceState(null, "", `#${run.id}`);
+        renderRun(run);
+        poll(run.id);
+      });
+
+      loadConfig();
+      if (location.hash.length > 1) poll(location.hash.slice(1)).catch(() => {});
+    </script>
+  </body>
+</html>
