@@ -487,7 +487,7 @@ describe("Turbopump pane markup", () => {
     expect(app).toContain("function toggleTicketDrawerHidden()");
     expect(app).toContain('event.code === "Backquote" || key === "`"');
     expect(css).toContain("--ticket-drawer-size: 320px;");
-    expect(css).toContain("--settings-pane-size var(--motion-pane),\n    --ticket-drawer-size var(--motion-pane);");
+    expect(css).toContain("--settings-pane-size var(--motion-pane),\n    --ticket-drawer-size var(--motion-pane),\n    --memory-pane-size var(--motion-pane);");
     expect(css).toContain("body.tickets-collapsed main {\n  --ticket-drawer-size: 12px;\n}");
     expect(css).toContain("body.app-booting main,\nbody.app-booting .ticket-drawer {\n  transition: none;\n}");
     expect(css).toContain("body.tickets-collapsed .ticket-drawer");

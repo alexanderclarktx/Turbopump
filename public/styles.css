@@ -23,6 +23,12 @@
   initial-value: 320px;
 }
 
+@property --memory-pane-size {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
 @property --settings-pane-size {
   syntax: "<length>";
   inherits: true;
@@ -280,13 +286,26 @@ label {
 main {
   --settings-pane-size: 320px;
   --ticket-drawer-size: 320px;
+  --memory-pane-size: 0px;
   display: grid;
-  grid-template-columns: var(--settings-pane-size) var(--ticket-drawer-size) minmax(0, 1fr);
+  grid-template-columns: var(--settings-pane-size) var(--ticket-drawer-size) minmax(0, 1fr) var(--memory-pane-size);
   height: 100vh;
   min-height: 0;
   transition:
     --settings-pane-size var(--motion-pane),
-    --ticket-drawer-size var(--motion-pane);
+    --ticket-drawer-size var(--motion-pane),
+    --memory-pane-size var(--motion-pane);
+}
+
+/* The memory pane only shows in the focused view, when the ticket sidebar is collapsed. */
+body.tickets-collapsed main {
+  --memory-pane-size: 280px;
+}
+
+@media (max-width: 1100px) {
+  body.tickets-collapsed main {
+    --memory-pane-size: 0px;
+  }
 }
 
 body.settings-collapsed main {
@@ -5854,4 +5873,128 @@ body.theme-dark .diff-modal-summary .diff-deletions {
   .ticket-card.agent-turn-notified:not(.active) {
     animation: none;
   }
+}
+
+.memory-pane {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  padding: 14px;
+  overflow: hidden;
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+  background: #f3f5f7;
+  contain: layout paint style;
+}
+
+body:not(.tickets-collapsed) .memory-pane {
+  visibility: hidden;
+}
+
+.memory-header {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.memory-header h2 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.memory-count {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.memory-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.memory-list {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.memory-item {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.memory-note {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.memory-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.memory-meta span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.memory-remove {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity var(--motion-fast);
+}
+
+.memory-item:hover .memory-remove,
+.memory-remove:focus-visible {
+  opacity: 1;
+}
+
+.memory-remove:hover {
+  color: var(--danger);
+}
+
+.memory-form input {
+  box-sizing: border-box;
+  width: 100%;
+  font-size: 12px;
+}
+
+body.theme-dark .memory-pane {
+  background: #14181d;
 }
