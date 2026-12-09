@@ -11,6 +11,7 @@ import {
   upsertFlow,
 } from "./flows.js";
 import { appendLogEntry, loadLogs, removeLogEntries } from "./logs.js";
+import { setRepoMemories } from "./memory.js";
 import { notifyAgentTurnEnded, refreshFlowDiffAfterAgentTurn } from "./notifications.js";
 import { render } from "./render.js";
 import { selectedCompanionFlow } from "./split.js";
@@ -165,6 +166,9 @@ export function connectWs() {
       const flow = selectedFlow();
       if (flow) void loadFlowDiff(flow.id, { force: true });
       if (flow) await loadLogs(flow.id);
+    }
+    if (message.event === "repo-memory") {
+      setRepoMemories(message.payload);
     }
     if (message.event === "checkouts") {
       setCheckouts(message.payload);

@@ -227,6 +227,7 @@ export const state = {
   creatingSession: false,
   pendingSessionId: "",
   githubCiSelectedFlowId: "",
+  repoMemories: [],
 };
 
 state.lastSavedRepoConfig = "";
@@ -239,6 +240,10 @@ export const els = {
   settingsContent: document.querySelector(".settings-content"),
   settingsToggle: document.querySelector("#settingsToggle"),
   ticketDrawer: document.querySelector(".ticket-drawer"),
+  memoryPane: document.querySelector("#memoryPane"),
+  memoryList: document.querySelector("#memoryList"),
+  memoryEmpty: document.querySelector("#memoryEmpty"),
+  memoryCount: document.querySelector("#memoryCount"),
   ticketDrawerResizer: document.querySelector(".ticket-drawer-resizer"),
   themeToggle: document.querySelector("#themeToggle"),
   repoUrl: document.querySelector("#repoUrl"),

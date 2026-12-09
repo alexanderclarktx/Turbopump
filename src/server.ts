@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite";
 import { createCodexTurnReconciler, type InactiveCodexStatus } from "./codex-turn-state";
 import { serveFilePreview } from "./file-preview";
 import { fetchGithubAttachment } from "./github-attachment";
+import { createRepoMemoryStore, repoMemoryInstructions, repoMemoryKey } from "./repo-memory";
 import { createWorktreeCleanup } from "./worktree-cleanup";
 import {
   appendFileSync,
@@ -297,6 +298,8 @@ tryMigration("alter table flows add column githubCiDescription text not null def
 tryMigration("update flows set agentContextTokensUsed = 0 where agentContextWindow > 0 and agentContextTokensUsed > agentContextWindow");
 tryMigration("alter table linear_issues add column assigned integer not null default 0");
 tryMigration("alter table flows add column parentFlowId text not null default ''");
+
+const repoMemories = createRepoMemoryStore(db);
 
 const clients = new Set<ServerWebSocket>();
 const agentProcesses = new Map<string, RuntimeProcess>();
@@ -2134,8 +2137,28 @@ function getAgentDeveloperInstructionsTemplate() {
   return defaultAgentDeveloperInstructions;
 }
 
+function currentRepoMemoryKey() {
+  return repoMemoryKey(getSetting("repoUrl"));
+}
+
+function listRepoMemories() {
+  return repoMemories.list(currentRepoMemoryKey());
+}
+
+function broadcastRepoMemories() {
+  broadcast("repo-memory", listRepoMemories());
+}
+
+function flowRepoMemoryInstructions(flow: Flow) {
+  return repoMemoryInstructions(listRepoMemories(), {
+    repoName: getSetting("repoName") || repoBasename(getSetting("repoUrl")),
+    apiUrl: `${apiBaseUrl}/api/repo-memory`,
+    flowId: flow.parentFlowId || flow.id,
+  });
+}
+
 function flowDeveloperInstructions(flow: Flow) {
-  return `${renderAgentTemplate(getAgentDeveloperInstructionsTemplate(), flow)}\n\nA built-in browser tool is not available. Use Playwright for browser automation and testing.`;
+  return `${renderAgentTemplate(getAgentDeveloperInstructionsTemplate(), flow)}\n\nA built-in browser tool is not available. Use Playwright for browser automation and testing.\n\n${flowRepoMemoryInstructions(flow)}`;
 }
 
 function codexThreadOverrides(flow: Flow) {
@@ -4621,7 +4644,38 @@ async function handleApi(request: Request, url: URL) {
         providers: clientAgentProviders(),
       },
       flows: listClientFlows(),
+      repoMemory: listRepoMemories(),
     });
+  }
+
+  if (url.pathname === "/api/repo-memory" && request.method === "GET") {
+    return json({ memories: listRepoMemories() });
+  }
+
+  if (url.pathname === "/api/repo-memory" && request.method === "POST") {
+    const body = await readJson<{ note?: unknown; flowId?: unknown }>(request);
+    const flow = typeof body.flowId === "string" && body.flowId ? getFlow(body.flowId) : null;
+    let memory;
+    try {
+      memory = repoMemories.add(currentRepoMemoryKey(), body.note as string, {
+        flowId: flow?.id ?? "",
+        flowTitle: flow?.title ?? "",
+      });
+    } catch (error) {
+      return json({ error: error instanceof Error ? error.message : String(error) }, { status: 400 });
+    }
+    if (flow) insertLog(flow.id, "flow", `Saved repo memory [${memory.id}]\n`);
+    broadcastRepoMemories();
+    return json({ ok: true, memory });
+  }
+
+  if (parts[0] === "api" && parts[1] === "repo-memory" && parts[2] && request.method === "DELETE") {
+    const id = Number(parts[2]);
+    if (!Number.isInteger(id) || !repoMemories.remove(currentRepoMemoryKey(), id)) {
+      return json({ error: "Memory not found." }, { status: 404 });
+    }
+    broadcastRepoMemories();
+    return json({ ok: true });
   }
 
   if (url.pathname === "/api/checkouts" && request.method === "GET") {
@@ -4652,6 +4706,7 @@ async function handleApi(request: Request, url: URL) {
     setSetting("repoName", repoBasename(repoUrl));
     setSetting("serveCommand", body.serveCommand.trim());
     setSetting("agentCommand", normalizeAgentCommand(body.agentCommand));
+    broadcastRepoMemories();
     return json({ ok: true });
   }
 

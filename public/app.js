@@ -1,6 +1,7 @@
 import { closeDiffViewer, loadFlowDiff, scheduleSelectedDiffFileSync, setSelectedDiffFile } from "./js/diff.js";
 import { createSession, flowAgentRunning, flowShellRunning, renderFlowPane, selectedFlow, setFlows } from "./js/flows.js";
 import { handleFilePreviewClick } from "./js/file-preview.js";
+import { handleMemoryListClick, setRepoMemories } from "./js/memory.js";
 import {
   closeImagePreview,
   endImagePreviewDrag,
@@ -180,6 +181,7 @@ async function bootstrap() {
   requestAnimationFrame(() => document.body.classList.remove("app-booting"));
   const [data, env] = await Promise.all([api("/api/bootstrap"), api("/api/env")]);
   setFlows(data.flows);
+  setRepoMemories(data.repoMemory);
   els.repoUrl.value = data.repo.repoUrl || "";
   els.serveCommand.value = data.repo.serveCommand || "";
   state.lastSavedRepoConfig = repoConfigSignature();
@@ -235,6 +237,8 @@ els.ticketDrawer.addEventListener("keydown", (event) => {
 });
 
 els.ticketDrawerResizer.addEventListener("pointerdown", startTicketDrawerResize);
+
+els.memoryList.addEventListener("click", handleMemoryListClick);
 
 els.ticketDrawerResizer.addEventListener("keydown", handleTicketDrawerResizeKeydown);
 
