@@ -5989,11 +5989,6 @@ body:not(.tickets-collapsed) .memory-pane {
   color: var(--danger);
 }
 
-.memory-form input {
-  box-sizing: border-box;
-  width: 100%;
-  font-size: 12px;
-}
 
 body.theme-dark .memory-pane {
   background: #14181d;

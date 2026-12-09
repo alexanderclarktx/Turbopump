@@ -244,8 +244,6 @@ export const els = {
   memoryList: document.querySelector("#memoryList"),
   memoryEmpty: document.querySelector("#memoryEmpty"),
   memoryCount: document.querySelector("#memoryCount"),
-  memoryForm: document.querySelector("#memoryForm"),
-  memoryInput: document.querySelector("#memoryInput"),
   ticketDrawerResizer: document.querySelector(".ticket-drawer-resizer"),
   themeToggle: document.querySelector("#themeToggle"),
   repoUrl: document.querySelector("#repoUrl"),

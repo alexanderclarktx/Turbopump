@@ -1,7 +1,7 @@
 import { closeDiffViewer, loadFlowDiff, scheduleSelectedDiffFileSync, setSelectedDiffFile } from "./js/diff.js";
 import { createSession, flowAgentRunning, flowShellRunning, renderFlowPane, selectedFlow, setFlows } from "./js/flows.js";
 import { handleFilePreviewClick } from "./js/file-preview.js";
-import { handleMemoryFormSubmit, handleMemoryListClick, setRepoMemories } from "./js/memory.js";
+import { handleMemoryListClick, setRepoMemories } from "./js/memory.js";
 import {
   closeImagePreview,
   endImagePreviewDrag,
@@ -239,8 +239,6 @@ els.ticketDrawer.addEventListener("keydown", (event) => {
 els.ticketDrawerResizer.addEventListener("pointerdown", startTicketDrawerResize);
 
 els.memoryList.addEventListener("click", handleMemoryListClick);
-
-els.memoryForm.addEventListener("submit", handleMemoryFormSubmit);
 
 els.ticketDrawerResizer.addEventListener("keydown", handleTicketDrawerResizeKeydown);
 

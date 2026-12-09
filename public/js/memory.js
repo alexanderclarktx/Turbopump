@@ -54,17 +54,3 @@ export async function handleMemoryListClick(event) {
     button.disabled = false;
   }
 }
-
-export async function handleMemoryFormSubmit(event) {
-  event.preventDefault();
-  const note = els.memoryInput.value.trim();
-  if (!note) return;
-  els.memoryInput.disabled = true;
-  try {
-    await api("/api/repo-memory", { method: "POST", body: JSON.stringify({ note }) });
-    els.memoryInput.value = "";
-  } finally {
-    els.memoryInput.disabled = false;
-    els.memoryInput.focus({ preventScroll: true });
-  }
-}
